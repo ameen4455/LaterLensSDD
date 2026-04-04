@@ -43,7 +43,57 @@
 - Store a fixed repository in settings: rejected because it can drift from the open workspace.
 - Infer repository from path naming: rejected as unreliable.
 
-## Decision 5: Use a provider-neutral generation payload with surrounding context
+## Decision 5: Store GitHub tokens in VS Code SecretStorage
+
+**Decision**: Store any GitHub token managed by the extension in VS Code SecretStorage rather than regular extension settings.
+
+**Rationale**: The clarified requirement makes token handling a security-sensitive design choice. SecretStorage is the appropriate place for credentials because it separates secrets from normal configuration and lowers the risk of accidental exposure through settings sync or inspection.
+
+**Alternatives considered**:
+- Store token in extension settings: rejected because it exposes credentials in regular configuration surfaces.
+- Store token in workspace files: rejected because it risks leaking credentials into the repository.
+
+## Decision 6: Prompt for token capture just before publish when credentials are missing
+
+**Decision**: If a publish request starts without a stored GitHub token, prompt the developer to enter and save the token in SecretStorage before attempting issue creation, with a safe cancel path that leaves the draft unpublished.
+
+**Rationale**: This keeps the main publish flow unblocked while avoiding a hidden prerequisite buried in settings. Capturing the token only when needed reduces setup friction and makes the missing-credential recovery path explicit and testable.
+
+**Alternatives considered**:
+- Fail publish immediately and tell the user to configure a token elsewhere: rejected because it adds unnecessary friction and breaks the in-flow recovery experience.
+- Require token entry at extension activation: rejected because many users may never publish an issue in a given session.
+
+## Decision 7: Provide explicit token update and reset commands
+
+**Decision**: Expose extension commands that let the developer update or reset the SecretStorage-backed GitHub token outside the publish flow.
+
+**Rationale**: Credential rotation and removal are recurring maintenance actions, and explicit commands give users a discoverable, editor-native way to manage them without editing settings or relying on hidden storage state.
+
+**Alternatives considered**:
+- Only allow token replacement through the publish prompt: rejected because it makes credential maintenance awkward and tightly coupled to a publish attempt.
+- Require manual secret deletion through external tooling: rejected because it is too opaque for normal extension use.
+
+## Decision 8: Read endpoint and model settings live for each generate and regenerate action
+
+**Decision**: Resolve the endpoint URL and model name from VS Code settings at request time for every generate and regenerate action instead of caching those values until extension restart.
+
+**Rationale**: The clarified requirement removes restart as an acceptable settings refresh path. Reading current settings on each request keeps the draft panel aligned with the user’s latest configuration and avoids stale endpoint/model behavior in already-open panels.
+
+**Alternatives considered**:
+- Cache settings at activation time: rejected because it requires restart to pick up changes.
+- Cache settings per panel session: rejected because open panels would lag behind new configuration.
+
+## Decision 9: Keep generation requests compatible with already-open draft panels
+
+**Decision**: Route every generate and regenerate action through an extension-host settings lookup so even an already-open draft panel uses the latest configured endpoint and model.
+
+**Rationale**: The draft panel can stay open across settings changes, so the panel itself cannot be treated as the owner of provider configuration. Keeping the extension host as the settings authority prevents stale panel-local values from surviving after the user updates configuration.
+
+**Alternatives considered**:
+- Push settings into the panel only when it opens: rejected because the panel could drift after configuration changes.
+- Force the user to close and reopen the panel after changes: rejected because the clarified requirement explicitly disallows restart-style refresh behavior.
+
+## Decision 10: Use a provider-neutral generation payload with surrounding context
 
 **Decision**: Send a structured request to the configured OpenAI-compatible endpoint containing the `later:` line, 10 lines before, 10 lines after, optional rewrite guidance, and explicit expectations for title/body output.
 
@@ -54,7 +104,7 @@
 - Send the entire file: rejected because it adds noise and cost beyond the requested scope.
 - Hardcode a single provider-specific format: rejected because the endpoint must be configurable.
 
-## Decision 6: Publish through GitHub issue creation and rewrite only after success
+## Decision 11: Publish through GitHub issue creation and rewrite only after success
 
 **Decision**: Create issues using GitHub’s repository issue-creation flow, then rewrite the original comment to `later (GH-123): Issue title` only after the issue number and title are returned successfully.
 
@@ -64,7 +114,7 @@
 - Rewrite before publication and roll back on failure: rejected because source rollback is fragile.
 - Store links outside the source file: rejected because the spec requires rewriting the original comment.
 
-## Decision 7: Persist only configuration, not draft content
+## Decision 12: Persist only configuration, not draft content
 
 **Decision**: Persist endpoint/model settings in VS Code configuration and keep active draft content in memory and webview state only.
 

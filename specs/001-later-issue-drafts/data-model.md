@@ -45,6 +45,7 @@
 - `draftTitle` and `draftBody` must be non-empty before publication.
 - `loadingMessage` must be populated whenever `status` is `generating` or `regenerating`.
 - Only one active session may own a given `candidateKey` at a time.
+- Provider configuration must not be stored as session-owned state that can survive after settings changes.
 
 **Lifecycle**
 1. Created when the user invokes the hover action.
@@ -61,11 +62,45 @@
 - `endpointUrl`: Base URL for the OpenAI-compatible endpoint.
 - `modelName`: Configured model identifier.
 - `requestTimeoutMs`: Bounded timeout for generation calls.
+- `lastReadAt`: Optional timestamp of the latest read used for generation or regeneration.
 
 **Validation Rules**
 - `endpointUrl` must be present and syntactically valid before generation starts.
 - `modelName` must be present before generation starts.
 - `requestTimeoutMs` falls back to a default if unspecified.
+- The current `endpointUrl` and `modelName` must be re-read for each generate and regenerate action instead of being cached across the extension lifetime.
+- An already-open draft panel must consume freshly read settings through the extension host on later requests.
+
+## SecureCredential
+
+**Purpose**: Represents GitHub token material stored securely for authenticated issue publication.
+
+**Fields**
+- `storageKey`: SecretStorage key used by the extension.
+- `tokenValue`: GitHub token value retrieved only at runtime.
+- `lastValidatedAt`: Optional timestamp of the latest successful credential use.
+- `captureSource`: Whether the token was saved from an inline publish prompt or a dedicated token-management command.
+
+**Validation Rules**
+- `tokenValue` must never be stored in regular settings or written into project files.
+- `storageKey` must map to VS Code SecretStorage.
+- Missing or invalid credentials must produce a recoverable user-facing error.
+- Cancelled token capture must leave any previous stored credential unchanged and stop publish safely.
+
+## CredentialCommand
+
+**Purpose**: Represents a user-invoked credential management action for stored GitHub access.
+
+**Fields**
+- `commandId`: Extension command identifier for updating or resetting the token.
+- `operation`: Either `update` or `reset`.
+- `requiresConfirmation`: Whether the action should ask for confirmation before modifying SecretStorage.
+- `resultState`: `completed`, `cancelled`, or `failed`.
+
+**Validation Rules**
+- `update` must save the replacement token only into SecretStorage.
+- `reset` must remove the stored token without touching regular settings.
+- Failed or cancelled operations must surface actionable feedback to the user.
 
 ## RepositoryContext
 
@@ -102,4 +137,6 @@
 - One `LaterCommentCandidate` may create zero or one active `IssueDraftSession`.
 - One `IssueDraftSession` may publish to one `PublishedIssueLink`.
 - One `GenerationSettings` record applies across many sessions.
+- One `SecureCredential` record may be used across many publish operations in the same workspace or user context.
+- One `CredentialCommand` may create, replace, or remove one `SecureCredential`.
 - One `RepositoryContext` may be reused across many publish operations in the same workspace.

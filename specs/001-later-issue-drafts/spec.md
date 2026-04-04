@@ -14,6 +14,9 @@
 - Q: How should the extension project be scaffolded? → A: `npx --package yo --package generator-code -- yo code .`
 - Q: Where should the GitHub repository information come from? → A: Extract it from the workspace `.git` folder.
 - Q: How should draft generation be triggered and presented? → A: Show a visible context-menu action on hover, open the draft panel immediately on click, and show a loader while the API call is happening.
+- Q: Where should the GitHub token be stored? → A: Store it in VS Code SecretStorage, not regular extension settings.
+- Q: How should settings updates affect draft generation? → A: Updated endpoint and model settings should be used immediately by the draft panel without requiring a restart.
+- Q: How should missing and managed GitHub tokens behave? → A: If no GitHub token is available at publish time, prompt the developer to enter and save one before issue creation, and provide commands to update or reset the stored token later.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -46,6 +49,7 @@ A developer can review the generated issue draft in an editor panel, edit it dir
 1. **Given** a generated draft is open in the draft panel, **When** the developer edits the title or description manually, **Then** those edits are preserved until the developer chooses to regenerate or publish.
 2. **Given** a generated draft is open in the draft panel, **When** the developer provides rewrite guidance, **Then** the system produces a replacement draft that reflects the requested changes while keeping the comment and code context tied to the same source line.
 3. **Given** draft generation or regeneration cannot be completed, **When** the failure occurs, **Then** the developer receives a clear error message and the original comment remains unchanged.
+4. **Given** the developer changes the configured endpoint or model while the extension is running, **When** the developer generates or regenerates a draft afterward, **Then** the draft panel uses the updated settings immediately without requiring an extension restart.
 
 ---
 
@@ -62,15 +66,20 @@ A developer can publish the approved draft as a GitHub issue and have the origin
 1. **Given** a developer has an approved draft and valid GitHub access, **When** the developer creates the issue, **Then** the issue is created in the configured GitHub destination and the source comment is rewritten to place the issue reference immediately after `later` followed by the issue title, using the format `later (GH-123): Issue title`.
 2. **Given** issue creation succeeds, **When** the source file is re-evaluated, **Then** the rewritten line is no longer detected as a new `later:` comment needing draft generation.
 3. **Given** issue creation fails, **When** no issue ID is returned, **Then** the source comment is left unchanged and the developer is informed that publication did not complete.
+4. **Given** a developer tries to publish without a stored GitHub token, **When** issue creation is about to begin, **Then** the system prompts the developer to enter and save a token in VS Code SecretStorage before continuing or cancelling publication.
+5. **Given** a developer needs to rotate or remove stored credentials, **When** the developer uses the extension token-management commands, **Then** the system updates or resets the SecretStorage-backed GitHub token without requiring direct settings edits.
 
 ### Edge Cases
 
 - A file contains multiple eligible `later:` comments; each line should be tracked and acted on independently.
 - A `later:` line has already been rewritten to the linked format `later (GH-123): Issue title`; detection should avoid treating it as a new item.
-- The developer tries to generate or publish a draft before required service settings or access are available; the system should explain what is missing.
+- The developer tries to generate or publish a draft before required service settings, secure credentials, or access are available; the system should explain what is missing.
+- The developer attempts to publish without a stored GitHub token; the system should prompt for token entry and save before continuing, or leave the draft unpublished if the prompt is cancelled.
+- The developer changes endpoint or model settings while a draft panel is already open; subsequent generate or regenerate actions should use the updated settings instead of stale cached values.
 - The workspace `.git` folder does not contain enough repository metadata to determine the GitHub owner and repository; publication should stop with a clear recovery message.
 - The file changes between draft generation and issue publication; the system should update only the intended comment line or clearly stop if it can no longer identify the original line safely.
 - The generated draft is empty, incomplete, or unsuitable; the developer should still be able to edit or retry without losing the originating comment.
+- The developer needs to revoke or replace a stored GitHub token; the system should expose supported commands to update or reset the SecretStorage entry safely.
 
 ## Requirements *(mandatory)*
 
@@ -84,19 +93,25 @@ A developer can publish the approved draft as a GitHub issue and have the origin
 - **FR-006**: The system MUST let the developer review, edit, and replace the generated issue title and description in a draft panel before issue creation.
 - **FR-007**: The system MUST allow the developer to request regeneration of the draft by supplying rewrite guidance in plain language.
 - **FR-008**: The system MUST let the developer store and update the issue-generation service endpoint and model selection in extension settings.
-- **FR-009**: The system MUST create a GitHub issue from the approved draft only after the developer explicitly confirms publication, using the currently authenticated GitHub account in the current workspace repository by default.
-- **FR-010**: The system MUST determine the GitHub owner and repository for publication by reading the current workspace repository metadata from the `.git` folder.
-- **FR-011**: The system MUST rewrite the originating `later:` comment after successful issue creation to include the returned GitHub issue reference followed by the issue title in the format `later (GH-123): Issue title`.
-- **FR-012**: The system MUST stop detecting a `later:` comment as a new draft candidate after that comment has been rewritten in the linked format `later (GH-123): Issue title`.
-- **FR-013**: The system MUST leave the original comment unchanged if draft generation, draft regeneration, or GitHub issue creation fails.
-- **FR-014**: The system MUST show actionable error feedback when required settings, service access, repository resolution, or GitHub publication steps cannot be completed.
-- **FR-015**: The project MUST be scaffolded using `npx --package yo --package generator-code -- yo code .`.
+- **FR-009**: The system MUST use the current endpoint and model values from extension settings for each draft generation and regeneration request without requiring an extension restart.
+- **FR-010**: The system MUST create a GitHub issue from the approved draft only after the developer explicitly confirms publication, using the currently authenticated GitHub account in the current workspace repository by default.
+- **FR-011**: The system MUST determine the GitHub owner and repository for publication by reading the current workspace repository metadata from the `.git` folder.
+- **FR-012**: The system MUST store any GitHub token it manages in VS Code SecretStorage rather than regular extension settings.
+- **FR-013**: The system MUST prompt the developer to enter and save a GitHub token in VS Code SecretStorage if no token is available when issue creation is requested, before attempting to create the issue.
+- **FR-014**: The system MUST provide commands that let the developer update or reset the stored GitHub token without editing regular extension settings.
+- **FR-015**: The system MUST rewrite the originating `later:` comment after successful issue creation to include the returned GitHub issue reference followed by the issue title in the format `later (GH-123): Issue title`.
+- **FR-016**: The system MUST stop detecting a `later:` comment as a new draft candidate after that comment has been rewritten in the linked format `later (GH-123): Issue title`.
+- **FR-017**: The system MUST leave the original comment unchanged if draft generation, draft regeneration, token capture, or GitHub issue creation fails or is cancelled.
+- **FR-018**: The system MUST show actionable error feedback when required settings, secure credentials, service access, repository resolution, or GitHub publication steps cannot be completed.
+- **FR-019**: The project MUST be scaffolded using `npx --package yo --package generator-code -- yo code .`.
 
 ### Key Entities *(include if feature involves data)*
 
 - **Later Comment**: A source-code comment beginning with `later:` that represents deferred work and may optionally become linked to a published GitHub issue.
 - **Issue Draft**: A reviewable draft containing a proposed issue title, description, source comment reference, surrounding code context, and any developer-provided rewrite guidance.
-- **Generation Settings**: User-managed configuration for the draft-generation service destination and selected model.
+- **Generation Settings**: User-managed configuration for the draft-generation service destination and selected model that is read live for each generate and regenerate action.
+- **Secure Credential**: A GitHub token stored in VS Code SecretStorage for authenticated issue publication when token-based access is used.
+- **Credential Command**: An extension command that updates or resets the SecretStorage-backed GitHub token used for issue publication.
 - **Issue Linkage**: The association between a rewritten `later:` comment and the GitHub issue identifier created from it.
 
 ## Success Criteria *(mandatory)*
@@ -112,6 +127,9 @@ A developer can publish the approved draft as a GitHub issue and have the origin
 
 - Developers already have access to a GitHub destination where issues may be created.
 - The current workspace contains a `.git` folder whose metadata can be used to resolve the GitHub repository for issue creation.
+- GitHub credentials managed by the extension can be retrieved securely through VS Code SecretStorage rather than regular settings.
+- Developers may be prompted to enter a GitHub token during publish if one is not already stored, and can later rotate or remove it through dedicated extension commands.
+- Updated endpoint and model settings are expected to take effect immediately for future draft requests without restarting the extension.
 - Developers are comfortable reviewing and editing generated issue text before publication.
 - Only comments explicitly beginning with `later:` are in scope for automatic detection in this feature.
 - Rewriting the original comment to include the GitHub reference is an acceptable audit trail for linking code reminders to backlog items.

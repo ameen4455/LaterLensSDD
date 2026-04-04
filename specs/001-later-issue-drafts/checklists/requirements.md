@@ -2,7 +2,7 @@
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning  
 **Created**: 2026-04-04  
-**Feature**: [spec.md](/Users/ameen4455/Documents/Codex/LaterlensSDDV2/LaterLensSDD/specs/001-later-issue-drafts/spec.md)
+**Feature**: [spec.md](specs/001-later-issue-drafts/spec.md)
 
 ## Content Quality
 

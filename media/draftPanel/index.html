@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>LaterLens Draft</title>
+</head>
+<body>
+	<div class="container">
+		<header class="header">
+			<h1>LaterLens Draft</h1>
+			<p id="source-summary" class="source-summary">Select a later comment to start.</p>
+		</header>
+		<section id="loader" class="loader hidden">
+			<div class="spinner"></div>
+			<p id="loading-message">Generating draft...</p>
+		</section>
+		<section id="error" class="error hidden"></section>
+		<section class="field-group">
+			<label for="draft-title">Issue title</label>
+			<input id="draft-title" type="text" placeholder="Generated issue title" />
+		</section>
+		<section class="field-group">
+			<label for="rewrite-prompt">Rewrite instructions</label>
+			<input id="rewrite-prompt" type="text" placeholder="Ask for changes before regenerating" />
+		</section>
+		<section class="field-group">
+			<label for="draft-body">Issue description</label>
+			<textarea id="draft-body" rows="16" placeholder="Generated issue description"></textarea>
+		</section>
+		<footer class="actions">
+			<button id="regenerate-button" type="button">Regenerate</button>
+			<button id="publish-button" type="button">Publish</button>
+		</footer>
+	</div>
+	<script src="./panel.js"></script>
+</body>
+</html>

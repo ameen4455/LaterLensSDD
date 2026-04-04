@@ -25,4 +25,6 @@
 - Every message must include `sessionId`.
 - A `draftLoading` message must be emitted before the extension sends a generation or regeneration request so the panel never appears blank.
 - The extension host is the source of truth for publish status and final linked issue metadata.
+- The extension host is also the source of truth for current endpoint and model settings when handling `requestGenerate` and `requestRegenerate`.
+- If `requestPublish` is received without a stored token, the extension host must complete credential prompting and storage before issuing the GitHub API request, or return a recoverable error state if the prompt is cancelled.
 - Publication must use the latest extension-host copy of the draft synchronized by `updateDraft`.

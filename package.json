@@ -1,0 +1,114 @@
+{
+  "name": "laterlens",
+  "displayName": "LaterLens",
+  "description": "Turn later comments into GitHub issue drafts",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.110.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished",
+    "onCommand:laterlens.generateDraft",
+    "onCommand:laterlens.regenerateDraft",
+    "onCommand:laterlens.publishIssue",
+    "onCommand:laterlens.updateGithubToken",
+    "onCommand:laterlens.resetGithubToken",
+    "onCommand:laterlens.refreshDecorations"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "laterlens.generateDraft",
+        "title": "LaterLens: Generate Draft"
+      },
+      {
+        "command": "laterlens.regenerateDraft",
+        "title": "LaterLens: Regenerate Draft"
+      },
+      {
+        "command": "laterlens.publishIssue",
+        "title": "LaterLens: Publish Issue"
+      },
+      {
+        "command": "laterlens.updateGithubToken",
+        "title": "LaterLens: Update GitHub Token"
+      },
+      {
+        "command": "laterlens.resetGithubToken",
+        "title": "LaterLens: Reset GitHub Token"
+      },
+      {
+        "command": "laterlens.refreshDecorations",
+        "title": "LaterLens: Refresh Later Comments"
+      }
+    ],
+    "configuration": {
+      "title": "LaterLens",
+      "properties": {
+        "laterlens.endpointUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Base URL for the OpenAI-compatible issue-draft generation endpoint."
+        },
+        "laterlens.modelName": {
+          "type": "string",
+          "default": "",
+          "description": "Model identifier used for issue-draft generation."
+        },
+        "laterlens.requestTimeoutMs": {
+          "type": "number",
+          "default": 30000,
+          "minimum": 1000,
+          "description": "Timeout in milliseconds for draft generation requests."
+        }
+      }
+    },
+    "menus": {
+      "editor/context": [
+        {
+          "command": "laterlens.generateDraft",
+          "when": "editorTextFocus"
+        }
+      ]
+    },
+    "submenus": [
+      {
+        "id": "laterlens.hoverMenu",
+        "label": "LaterLens"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run package",
+    "compile": "npm run check-types && npm run lint && node esbuild.js",
+    "watch": "npm-run-all -p watch:*",
+    "watch:esbuild": "node esbuild.js --watch",
+    "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
+    "package": "npm run check-types && npm run lint && node esbuild.js --production",
+    "compile-tests": "tsc -p tsconfig.integration.json --outDir out",
+    "watch-tests": "tsc -p tsconfig.integration.json -w --outDir out",
+    "check-types": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "npm run test:unit && npm run compile-tests && npm run compile && npm run test:integration",
+    "test:unit": "vitest run",
+    "test:integration": "npm run compile-tests && vscode-test",
+    "test:integration:watch": "vscode-test --watch"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.110.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "22.x",
+    "typescript-eslint": "^8.56.1",
+    "eslint": "^9.39.3",
+    "esbuild": "^0.27.3",
+    "npm-run-all": "^4.1.5",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4",
+    "@vscode/test-cli": "^0.0.12",
+    "@vscode/test-electron": "^2.5.2"
+  }
+}
